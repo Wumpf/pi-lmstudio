@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { createProvider, mapModels, request, resolveServers, thinking } from '../extensions/pi-lmstudio/provider.ts';
+import { createProvider, describe, mapModels, request, resolveServers, thinking } from '../extensions/pi-lmstudio/provider.ts';
 
 const gguf = {
   type: 'llm', key: 'org/a', display_name: 'Local', format: 'gguf', quantization: { name: 'Q4_K_M' },
@@ -36,16 +36,20 @@ test('GGUF and MLX descriptions, real context, tool tri-state and bounded output
   const [a, b, hidden] = mapModels([gguf, mlx, noTools], server);
   assert.equal(hidden, undefined);
   assert.deepEqual(a.input, ['text', 'image']);
-  assert.match(a.name, /disk.*GGUF.*Q4_K_M.*vision.*131072/);
+  assert.equal(a.name, 'Local · Q4_K_M [unloaded]');
+  assert.match(describe(gguf, true).name, /disk.*GGUF.*Q4_K_M.*vision.*131072/);
   assert.equal(a.maxTokens, 32768);
   assert.equal(b.id, mlx.key);
-  assert.match(b.name, /loaded.*MLX.*4bit.*32768\/65536/);
+  assert.equal(b.name, 'org/b · 4bit [loaded]');
+  assert.match(describe(mlx, true).name, /loaded ×2.*MLX.*4bit.*32768\/65536/);
   assert.equal(b.contextWindow, 32768);
   assert.equal(b.maxTokens, 16384);
   const all = mapModels([gguf, mlx, noTools], { ...server, showAll: true });
-  assert.match(all[0].name, /tools \?/);
-  assert.match(all[1].name, / · tools · /);
-  assert.match(all[2].name, /no tools/);
+  assert.equal(all.length, 3);
+  assert.equal(all[0].name, a.name);
+  assert.match(describe(gguf, true).name, /tools \?/);
+  assert.match(describe(mlx, true).name, / · tools · /);
+  assert.match(describe(noTools, true).name, /no tools/);
   assert.equal(mapModels([{ ...gguf, max_context_length: 2048 }], server)[0].maxTokens, 1024);
 });
 

@@ -111,12 +111,15 @@ export function describe(m: Model, showAll = false) {
   const max = positive(m.max_context_length) ? m.max_context_length : undefined;
   const context = positive(loaded) ? loaded : undefined;
   const quant = typeof m.quantization === "string" ? m.quantization : m.quantization?.name;
+  const variant = quant ?? m.selected_variant?.split("@")[1];
+  const title = m.display_name || m.key;
+  const compactName = `${title}${variant ? ` · ${variant}` : ""} [${active ? "loaded" : "unloaded"}]`;
   const tools = m.capabilities?.trained_for_tool_use;
   const tags = [active ? `loaded ×${instances.length}` : "disk", m.format?.toUpperCase(),
-    quant ?? m.selected_variant?.split("@")[1], m.capabilities?.vision && "vision",
+    variant, m.capabilities?.vision && "vision",
     showAll && (tools === false ? "no tools" : tools === true ? "tools" : "tools ?"),
     active ? `ctx ${context ?? "?"}/${max ?? "?"}` : `max ${max ?? "?"}`];
-  return { name: `${tags.filter(Boolean).join(" · ")} — ${m.display_name || m.key}`,
+  return { compactName, name: `${tags.filter(Boolean).join(" · ")} — ${title}`,
     contextWindow: context ?? max ?? 8192 };
 }
 
@@ -126,10 +129,10 @@ export function selectable(model: Model, server: Server) {
 
 export function mapModels(models: Model[], server: Server): ProviderModelConfig[] {
   return models.filter(m => selectable(m, server)).map(m => {
-    const { name, contextWindow } = describe(m, server.showAll);
+    const { compactName, contextWindow } = describe(m);
     const control = thinking(m, server.reasoningEffort);
     return {
-      id: m.key, name, reasoning: !!control, thinkingLevelMap: control?.levels,
+      id: m.key, name: compactName, reasoning: !!control, thinkingLevelMap: control?.levels,
       compat: {
         supportsReasoningEffort: !!control, maxTokensField: "max_tokens",
         supportsDeveloperRole: false, supportsStore: false,
